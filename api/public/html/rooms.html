@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Gestión de Salas</title>
+  <link rel="stylesheet" href="../styles/dashboard.css">
+</head>
+
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <h2>Panel OTA</h2>
+    <ul>
+      <li><a href="dashboard.html">🏠 Dashboard</a></li>
+      <li><a href="rooms.html" class="active">🏢 Salas</a></li>
+      <li><a href="upload.html">🔌 Dispositivos</a></li>
+      <li><a href="firmwares.html">⚙️ Campañas OTA</a></li>
+      <li><a href="notifications.html">🔔 Notificaciones</a></li>
+      <li><a href="#" id="logout">🚪 Cerrar sesión</a></li>
+    </ul>
+  </aside>
+
+  <!-- Contenido principal -->
+  <main class="content">
+    <header>
+      <h1>Gestión de Salas</h1>
+      <p>Administra tus salas y gestiona sus actualizaciones OTA.</p>
+    </header>
+
+    <!-- Crear nueva sala -->
+    <section class="form">
+      <input type="text" id="roomName" placeholder="Nombre de la sala">
+      <textarea id="roomDescription" placeholder="Descripción (opcional)"></textarea>
+      <button id="createRoom">➕ Crear sala</button>
+    </section>
+
+    <!-- Listado de salas -->
+    <section>
+      <h2>Mis Salas</h2>
+      <div id="roomsGrid" class="grid"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = "http://localhost:3000/pg2/api/pruebas";
+    const token = localStorage.getItem("token");
+    if (!token) window.location.href = "login.html";
+
+    // ======================
+    // 🔹 Cargar salas del usuario autenticado
+    // ======================
+    async function loadRooms() {
+      try {
+        const res = await fetch(`${API_BASE}/rooms/mine`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (!res.ok) {
+          throw new Error(`Error ${res.status}: ${res.statusText}`);
+        }
+
+        const data = await res.json();
+        renderRooms(data);
+      } catch (err) {
+        console.error("❌ Error cargando salas:", err);
+        document.getElementById("roomsGrid").innerHTML = `<p style="color:red;">Error al cargar las salas.</p>`;
+      }
+    }
+
+    // ======================
+    // 🔹 Crear una nueva sala
+    // ======================
+    async function createRoom() {
+      const name = document.getElementById("roomName").value.trim();
+      const description = document.getElementById("roomDescription").value.trim();
+
+      if (!name) {
+        alert("⚠️ Debes ingresar un nombre para la sala");
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/rooms`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ name, description })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Error al crear la sala");
+        }
+
+        alert(`✅ Sala "${data.name}" creada con éxito`);
+        document.getElementById("roomName").value = "";
+        document.getElementById("roomDescription").value = "";
+        loadRooms();
+      } catch (err) {
+        alert("❌ " + err.message);
+      }
+    }
+
+    // ======================
+    // 🔹 Renderizar las salas
+    // ======================
+    function renderRooms(rooms) {
+      const container = document.getElementById("roomsGrid");
+
+      if (!rooms.length) {
+        container.innerHTML = "<p>No tienes salas registradas.</p>";
+        return;
+      }
+
+      container.innerHTML = rooms.map(r => `
+        <div class="room-card" style="background:#1e293b; padding:15px; border-radius:8px; margin:10px;">
+          <h3>${r.name}</h3>
+          <p>${r.description || "Sin descripción"}</p>
+          <p><strong>Código:</strong> ${r.inviteCode}</p>
+          <div style="margin-top:10px;">
+            <button onclick="copyCode('${r.inviteCode}')">📋 Copiar código</button>
+            <button onclick="goToFirmware(${r.id}, '${r.name}')">⚙️ Gestionar</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // ======================
+    // 🔹 Redirigir a gestión de firmwares
+    // ======================
+    function goToFirmware(roomId, roomName) {
+      const url = `firmwares.html?roomId=${roomId}&roomName=${encodeURIComponent(roomName)}`;
+      window.location.href = url;
+    }
+
+    // ======================
+    // 🔹 Copiar código de invitación
+    // ======================
+    function copyCode(code) {
+      navigator.clipboard.writeText(code);
+      alert("📋 Código copiado: " + code);
+    }
+
+    // ======================
+    // 🔹 Cerrar sesión
+    // ======================
+    document.getElementById("logout").addEventListener("click", () => {
+      localStorage.clear();
+      window.location.href = "login.html";
+    });
+
+    // ======================
+    // 🚀 Inicialización
+    // ======================
+    document.getElementById("createRoom").addEventListener("click", createRoom);
+    loadRooms();
+  </script>
+</body>
+</html>

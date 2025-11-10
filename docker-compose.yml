@@ -1,0 +1,32 @@
+version: '3.9'
+
+services:
+  api:
+    build: ./api
+    container_name: ota-api
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=development
+      - UPLOAD_DIR=/app/shared/uploads
+      - CLI_HOST=http://cli:4000
+    volumes:
+      - ./api:/app
+      - ./shared:/app/shared
+    depends_on:
+      - cli
+    networks: [ota-net]
+
+  cli:
+    build: ./cli
+    container_name: ota-cli
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./shared:/data
+    networks: [ota-net]
+
+networks:
+  ota-net:
+    driver: bridge

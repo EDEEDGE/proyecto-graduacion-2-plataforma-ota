@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subir Firmware - Panel OTA</title>
+  <link rel="stylesheet" href="../styles/dashboard.css" />
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2>Panel OTA</h2>
+    <ul>
+      <li><a href="dashboard.html">🏠 Inicio</a></li>
+      <li><a href="rooms.html">💬 Salas</a></li>
+      <li><a href="upload.html" class="active">⬆️ Subir Firmware</a></li>
+      <li><a href="#" onclick="logout()">🚪 Cerrar sesión</a></li>
+    </ul>
+  </div>
+
+  <!-- Contenido principal -->
+  <div class="content">
+    <header>
+      <h1>Subida y Compilación de Firmware</h1>
+      <p>Selecciona una sala, sube tu archivo .ino y compílalo para generar la versión OTA.</p>
+    </header>
+
+    <section class="upload-panel">
+      <form id="uploadForm" class="card" style="max-width: 500px; margin-top: 20px;">
+        <label>Sala destino:</label>
+        <select id="roomSelect" required>
+          <option value="">-- Seleccionar sala --</option>
+        </select>
+
+        <label>Archivo .ino:</label>
+        <input type="file" id="fileInput" accept=".ino" required />
+
+        <button type="submit" style="margin-top: 15px;">⬆️ Subir Firmware</button>
+      </form>
+
+      <div id="result" class="card" style="margin-top: 30px; text-align: left; display: none;"></div>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:3000/pg2/api/pruebas";
+    const token = localStorage.getItem("token");
+
+    function logout() {
+      localStorage.removeItem("token");
+      window.location.href = "login.html";
+    }
+
+    // 🔹 Cargar las salas disponibles del usuario
+    async function loadRooms() {
+      try {
+        const res = await fetch(`${API_BASE}/rooms/mine`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const rooms = await res.json();
+
+        const select = document.getElementById("roomSelect");
+        select.innerHTML = `<option value="">-- Seleccionar sala --</option>`;
+        rooms.forEach((r) => {
+          const opt = document.createElement("option");
+          opt.value = r.id;
+          opt.textContent = `${r.name} (${r.inviteCode})`;
+          select.appendChild(opt);
+        });
+      } catch (err) {
+        alert("❌ No se pudieron cargar las salas.");
+      }
+    }
+
+    // 🔹 Subir el archivo al backend
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = document.getElementById("fileInput").files[0];
+      const roomId = document.getElementById("roomSelect").value;
+
+      if (!file || !roomId) {
+        return alert("Selecciona una sala y un archivo .ino");
+      }
+
+      const formData = new FormData();
+      formData.append("sketch", file);
+      formData.append("roomId", roomId);
+
+      try {
+        const res = await fetch(`${API_BASE}/sketch/upload`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || "Error al subir archivo");
+
+        const resultDiv = document.getElementById("result");
+        resultDiv.style.display = "block";
+        resultDiv.innerHTML = `
+          <h3>✅ Firmware subido con éxito</h3>
+          <p><strong>Archivo:</strong> ${data.filename}</p>
+          <p><strong>ID:</strong> ${data.id}</p>
+          <p><strong>Ruta:</strong> ${data.path}</p>
+        `;
+      } catch (err) {
+        const resultDiv = document.getElementById("result");
+        resultDiv.style.display = "block";
+        resultDiv.innerHTML = `<p>❌ Error: ${err.message}</p>`;
+      }
+    });
+
+    loadRooms();
+  </script>
+</body>
+</html>

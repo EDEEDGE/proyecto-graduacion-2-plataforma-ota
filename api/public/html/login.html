@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar sesión - Panel OTA</title>
+    <link rel="stylesheet" href="../styles/login.css">
+</head>
+
+<body>
+    <div class="login-container">
+        <h2>Iniciar sesión</h2>
+        <form id="loginForm">
+            <label>Correo electrónico</label>
+            <input type="email" id="email" placeholder="usuario@example.com" required>
+
+            <label>Contraseña</label>
+            <input type="password" id="password" placeholder="••••••••" required>
+
+            <p id="errorMsg" class="error"></p>
+
+            <button type="submit">Iniciar sesión</button>
+        </form>
+        <a href="#" class="forgot">¿Olvidaste tu contraseña?</a>
+    </div>
+
+    <script>
+        document.getElementById("loginForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const emailValue = document.getElementById("email").value.trim();
+            const passwordValue = document.getElementById("password").value.trim();
+
+            try {
+                const res = await fetch("http://localhost:3000/pg2/api/pruebas/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: emailValue, password: passwordValue })
+                });
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.error || "Error al iniciar sesión");
+
+                localStorage.setItem("token", data.token);
+                window.location.href = "dashboard.html";
+            } catch (err) {
+                document.getElementById("errorMsg").textContent = err.message;
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,14 @@
+api/node_modules/
+api/package-lock.json
+
+cli/node_modules/
+cli/package-lock.json
+
+
+shared/builds/*
+shared/uploads/*
+
+!shared/uploads/.gitkeep
+!shared/builds/.gitkeep
+
+

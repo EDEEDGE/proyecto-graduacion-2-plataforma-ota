@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Panel OTA - Dashboard</title>
+  <link rel="stylesheet" href="../styles/dashboard.css">
+</head>
+
+<body>
+  <!-- Barra lateral -->
+  <aside class="sidebar">
+    <h2>Panel OTA</h2>
+    <ul>
+      <li><a href="dashboard.html" class="active">🏠 Dashboard</a></li>
+      <li><a href="rooms.html">🏢 Salas</a></li>
+      <li><a href="upload.html">🔌 Dispositivos</a></li>
+      <li><a href="ota.html">⚙️ Campañas OTA</a></li>
+      <li><a href="notifications.html">🔔 Notificaciones</a></li>
+      <li><a href="#" id="logout">🚪 Cerrar sesión</a></li>
+    </ul>
+  </aside>
+
+  <!-- Contenido principal -->
+  <main class="content">
+    <header>
+      <h1>Dashboard</h1>
+      <p>Bienvenido al sistema OTA 👋</p>
+    </header>
+
+    <section class="stats-grid">
+      <div class="card">
+        <h3>Dispositivos registrados</h3>
+        <p id="devicesCount">--</p>
+      </div>
+
+      <div class="card">
+        <h3>Salas activas</h3>
+        <p id="roomsCount">--</p>
+      </div>
+
+      <div class="card">
+        <h3>Campañas OTA</h3>
+        <p id="firmwaresCount">--</p>
+      </div>
+
+      <div class="card">
+        <h3>Notificaciones recientes</h3>
+        <p id="notificationsCount">--</p>
+      </div>
+    </section>
+
+    <section class="logs">
+      <h2>Notificaciones recientes</h2>
+      <ul id="notificationsList"></ul>
+    </section>
+  </main>
+
+  <script>
+    const token = localStorage.getItem("token");
+    if (!token) window.location.href = "login.html";
+
+    async function loadDashboard() {
+      try {
+        // Llama a los endpoints de tu API
+        const [devices, rooms, firmwares, notifications] = await Promise.all([
+          fetch("/pg2/api/pruebas/devices/mine", { headers: { Authorization: `Bearer ${token}` } }),
+          fetch("/pg2/api/pruebas/rooms/mine", { headers: { Authorization: `Bearer ${token}` } }),
+          fetch("/pg2/api/pruebas/firmwares", { headers: { Authorization: `Bearer ${token}` } }),
+          fetch("/pg2/api/pruebas/notifications", { headers: { Authorization: `Bearer ${token}` } })
+        ]);
+
+        const devicesData = await devices.json();
+        const roomsData = await rooms.json();
+        const firmwaresData = await firmwares.json();
+        const notifData = await notifications.json();
+
+        // Mostrar estadísticas
+        document.getElementById("devicesCount").textContent = devicesData.length || 0;
+        document.getElementById("roomsCount").textContent = roomsData.length || 0;
+        document.getElementById("firmwaresCount").textContent = firmwaresData.length || 0;
+        document.getElementById("notificationsCount").textContent = notifData.length || 0;
+
+        // Renderizar notificaciones
+        const list = document.getElementById("notificationsList");
+        list.innerHTML = notifData.slice(0, 5).map(n => `
+          <li>
+            <strong>${n.title || "Evento"}</strong> — ${n.message || "Sin detalle"}
+            <small>${new Date(n.createdAt).toLocaleString()}</small>
+          </li>
+        `).join("");
+
+      } catch (err) {
+        console.error("Error al cargar el panel:", err);
+      }
+    }
+
+    document.getElementById("logout").addEventListener("click", () => {
+      localStorage.clear();
+      window.location.href = "login.html";
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>

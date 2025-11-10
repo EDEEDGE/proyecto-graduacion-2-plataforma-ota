@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Actualizar Sala - OTA</title>
+  <link rel="stylesheet" href="../styles/dashboard.css" />
+</head>
+<body>
+  <div class="sidebar">
+    <h2>Panel OTA</h2>
+    <ul>
+      <li><a href="dashboard.html">🏠 Inicio</a></li>
+      <li><a href="rooms.html">💬 Salas</a></li>
+      <li><a href="upload.html">⬆️ Subir Firmware</a></li>
+      <li><a href="ota.html" class="active">⚡ Actualizar Sala</a></li>
+      <li><a href="#" onclick="logout()">🚪 Cerrar sesión</a></li>
+    </ul>
+  </div>
+
+  <div class="content">
+    <header>
+      <h1>Activar actualización OTA</h1>
+      <p>Selecciona una sala y el firmware que deseas distribuir.</p>
+    </header>
+
+    <section class="card" style="max-width: 550px;">
+      <form id="otaForm">
+        <label for="roomSelect">Sala:</label>
+        <select id="roomSelect" required>
+          <option value="">-- Seleccionar sala --</option>
+        </select>
+
+        <label for="firmwareSelect">Firmware compilado:</label>
+        <select id="firmwareSelect" required>
+          <option value="">-- Seleccionar firmware --</option>
+        </select>
+
+        <button type="submit" style="margin-top: 15px;">⚡ Activar OTA</button>
+      </form>
+
+      <div id="result" class="card" style="margin-top: 25px; display:none;"></div>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:3000/pg2/api/pruebas";
+    const token = localStorage.getItem("token");
+
+    function logout() {
+      localStorage.removeItem("token");
+      window.location.href = "login.html";
+    }
+
+    async function loadRooms() {
+      try {
+        const res = await fetch(`${API_BASE}/rooms/mine`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const rooms = await res.json();
+
+        const select = document.getElementById("roomSelect");
+        select.innerHTML = `<option value="">-- Seleccionar sala --</option>`;
+        rooms.forEach((r) => {
+          const opt = document.createElement("option");
+          opt.value = r.id;
+          opt.textContent = `${r.name} (${r.inviteCode})`;
+          select.appendChild(opt);
+        });
+      } catch {
+        alert("Error cargando salas.");
+      }
+    }
+
+    async function loadFirmwares() {
+      try {
+        const res = await fetch(`${API_BASE}/firmware/all`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const firmwares = await res.json();
+
+        const select = document.getElementById("firmwareSelect");
+        select.innerHTML = `<option value="">-- Seleccionar firmware --</option>`;
+        firmwares.forEach((f) => {
+          const opt = document.createElement("option");
+          opt.value = f.id;
+          opt.textContent = `${f.name} (${f.version || "v1.0"})`;
+          select.appendChild(opt);
+        });
+      } catch {
+        alert("Error cargando firmwares.");
+      }
+    }
+
+    document.getElementById("otaForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const roomId = document.getElementById("roomSelect").value;
+      const firmwareId = document.getElementById("firmwareSelect").value;
+
+      if (!roomId || !firmwareId) return alert("Selecciona sala y firmware.");
+
+      try {
+        const res = await fetch(`${API_BASE}/ota/room/${roomId}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ firmwareId }),
+        });
+
+        const data = await res.json();
+        const result = document.getElementById("result");
+        result.style.display = "block";
+
+        if (res.ok) {
+          result.innerHTML = `
+            ✅ <strong>${data.message}</strong><br><br>
+            <b>Firmware:</b> ${data.firmware.name}<br>
+            <b>Versión:</b> ${data.firmware.version}<br>
+            <b>MQTT:</b> ${data.mqttTopic}
+          `;
+        } else {
+          result.innerHTML = `❌ ${data.error || "Error al activar OTA"}`;
+        }
+      } catch {
+        alert("Error de conexión con el servidor.");
+      }
+    });
+
+    loadRooms();
+    loadFirmwares();
+  </script>
+</body>
+</html>

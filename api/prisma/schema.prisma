@@ -1,0 +1,96 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  //output   = "../src/generated/prisma"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role{
+  ADMIN
+  OPERATOR
+}
+
+
+model User {
+  id        Int       @id @default(autoincrement())
+  name      String
+  email     String    @unique
+  password  String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  memberships RoomMember[]
+  devices Device[]
+  //firmwares Firmware[]
+}
+
+model Room {
+  id               Int          @id @default(autoincrement())
+  name             String
+  description      String?
+  inviteCode       String       @unique
+  inviteExpiresAt  DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  members          RoomMember[]
+  devices Device[]
+  firmwares Firmware[]
+
+  pendingUpdate    Boolean      @default(false)
+  firmwareId       Int?
+  firmware         Firmware?    @relation("RoomActiveFirmware", fields: [firmwareId], references: [id])
+}
+
+model RoomMember {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  roomId    Int
+  role      Role     @default(OPERATOR)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roomId])
+}
+
+model Device {
+  id         Int       @id @default(autoincrement())
+  name       String
+  identifier String    @unique       // MAC o UID del ESP
+  token      String    @unique       // token de autenticación del ESP
+  firmware   String?                  // versión actual en el dispositivo
+  lastSeen   DateTime?                // última “conexión” reportada
+  status     String?                  // online | offline | updating | error
+
+  userId     Int                      // usuario creador/propietario
+  roomId     Int?                     // sala a la que pertenece
+
+  createdAt  DateTime  @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room? @relation(fields: [roomId], references: [id], onDelete: SetNull)
+}
+
+model Firmware {
+  id           Int       @id @default(autoincrement())
+  uploadId     String    @unique  // el UUID con el que se guarda la carpeta
+  name         String    // nombre original del archivo (.ino)
+  path         String    // ruta interna completa
+  version      String?   // versión (la agregará compile luego)
+  type         String?   // tipo de archivo: 'sketch' o 'bin'
+  createdAt    DateTime  @default(now())
+  
+  roomId  Int?
+  room         Room?     @relation(fields: [roomId], references: [id])
+  roomsActive  Room[]    @relation("RoomActiveFirmware")
+}

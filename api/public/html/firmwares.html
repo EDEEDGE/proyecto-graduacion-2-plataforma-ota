@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Gestión de Firmwares OTA</title>
+  <link rel="stylesheet" href="../styles/dashboard.css">
+  <link rel="stylesheet" href="../styles/firmwares.css">
+</head>
+
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <h2>Panel OTA</h2>
+    <ul>
+      <li><a href="dashboard.html">🏠 Dashboard</a></li>
+      <li><a href="rooms.html">🏢 Salas</a></li>
+      <li><a href="upload.html">🔌 Dispositivos</a></li>
+      <li><a href="firmwares.html" class="active">⚙️ Campañas OTA</a></li>
+      <li><a href="notifications.html">🔔 Notificaciones</a></li>
+      <li><a href="#" id="logout">🚪 Cerrar sesión</a></li>
+    </ul>
+  </aside>
+
+  <!-- Contenido principal -->
+  <main class="content">
+    <header>
+      <h1 id="roomTitle">Gestión de Firmwares</h1>
+      <p>Sube, compila y activa actualizaciones OTA para esta sala.</p>
+    </header>
+
+    <!-- Subir nuevo firmware -->
+    <section class="upload-box">
+      <h2>📤 Subir nuevo firmware</h2>
+      <form id="uploadForm">
+        <input type="file" id="firmwareFile" accept=".ino" required>
+        <button type="submit">⬆️ Subir y compilar</button>
+      </form>
+      <div id="uploadStatus" class="status"></div>
+    </section>
+
+    <!-- Lista de firmwares -->
+    <section class="firmware-list">
+      <h2>🧩 Firmwares existentes</h2>
+      <div id="firmwareGrid" class="grid"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = "http://localhost:3000/pg2/api/pruebas";
+    const token = localStorage.getItem("token");
+    if (!token) window.location.href = "login.html";
+
+    // Obtener parámetros de la URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const roomId = urlParams.get("roomId");
+    const roomName = decodeURIComponent(urlParams.get("roomName") || "Sala");
+
+    document.getElementById("roomTitle").textContent = `Firmwares de ${roomName}`;
+
+    // ======================
+    // 🔹 Cargar firmwares de la sala
+    // ======================
+    async function loadFirmwares() {
+      const grid = document.getElementById("firmwareGrid");
+      grid.innerHTML = "<p>Cargando...</p>";
+
+      try {
+        const res = await fetch(`${API_BASE}/rooms/${roomId}/firmwares`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        const data = await res.json();
+        if (!data.ok || !data.firmwares.length) {
+          grid.innerHTML = "<p>No hay firmwares cargados en esta sala.</p>";
+          return;
+        }
+
+        grid.innerHTML = data.firmwares.map(f => `
+          <div class="firmware-card">
+            <h3>${f.name}</h3>
+            <p><strong>Versión:</strong> ${f.version || "No especificada"}</p>
+            <p><strong>Tipo:</strong> ${f.type}</p>
+            <p><small>📅 ${new Date(f.createdAt).toLocaleString()}</small></p>
+            <button onclick="activateOTA(${f.id}, '${f.name}')">🚀 Activar OTA</button>
+          </div>
+        `).join("");
+      } catch (err) {
+        console.error(err);
+        grid.innerHTML = "<p style='color:red;'>Error al cargar los firmwares.</p>";
+      }
+    }
+
+    // ======================
+    // 🔹 Subir y compilar nuevo firmware
+    // ======================
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = document.getElementById("firmwareFile").files[0];
+      if (!file) return alert("Selecciona un archivo .ino primero");
+
+      const statusDiv = document.getElementById("uploadStatus");
+      statusDiv.innerHTML = "📤 Subiendo archivo...";
+
+      try {
+        const formData = new FormData();
+        formData.append("sketch", file);
+        formData.append("roomId", roomId);
+
+        const uploadRes = await fetch(`${API_BASE}/sketch/upload`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData
+        });
+
+        const uploadData = await uploadRes.json();
+        if (!uploadRes.ok) throw new Error(uploadData.error || "Error al subir");
+
+        statusDiv.innerHTML = "⚙️ Compilando firmware...";
+        const compileRes = await fetch(`${API_BASE}/sketch/compile/${uploadData.id}`, { method: "POST" });
+        const compileData = await compileRes.json();
+
+        if (!compileRes.ok) throw new Error(compileData.error || "Error al compilar");
+
+        statusDiv.innerHTML = "✅ Firmware compilado con éxito";
+        loadFirmwares();
+      } catch (err) {
+        statusDiv.innerHTML = `<span style="color:red;">❌ ${err.message}</span>`;
+      }
+    });
+
+    // ======================
+    // 🔹 Activar OTA
+    // ======================
+    async function activateOTA(firmwareId, name) {
+      if (!confirm(`¿Activar OTA con el firmware "${name}" en esta sala?`)) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/ota/activate/${roomId}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ firmwareId })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Error al activar OTA");
+
+        alert(`🚀 OTA activada para "${roomName}"`);
+      } catch (err) {
+        alert("❌ " + err.message);
+      }
+    }
+
+    // ======================
+    // 🔹 Cerrar sesión
+    // ======================
+    document.getElementById("logout").addEventListener("click", () => {
+      localStorage.clear();
+      window.location.href = "login.html";
+    });
+
+    // ======================
+    // 🚀 Inicialización
+    // ======================
+    loadFirmwares();
+  </script>
+</body>
+</html>
